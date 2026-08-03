@@ -27,13 +27,13 @@ Windows VM (vm-soc-target)
 ```
 
 **[Sentinel Overview]**
-![alt text](s1-1.png)
+![alt text](s1.png)
 **[VM Overview]**
-![alt text](s2-1.png)
+![alt text](s2.png)
 **[SecurityEvent logs flowing in]**
-![alt text](s3-1.png)
+![alt text](s3.png)
 **[Sysmon logs flowing in]**
-![alt text](s5-1.png)
+![alt text](s5.png)
 
 ## Detection 1: Brute-Force Logon (working end to end)
 
@@ -63,23 +63,23 @@ SecurityEvent
 - The important check is `FirstSuccess > LastFailure` — the success has to come *after* the run of failures. Without this, you could catch someone who failed once, logged in fine, then failed again hours later for an unrelated reason. Requiring the success to come right after the failures is what actually makes this look like a brute-force pattern instead of just "some login activity happened."
 
 **[Raw failed/successful login events]**
-![alt text](s6-1.png)
+![alt text](s6.png)
 **[The detection query matching real test data]**
-![alt text](s7-1.png)
+![alt text](s7.png)
 
 ### Turning it into a live rule
 
 I turned this query into a Sentinel Analytics Rule that runs automatically every 5 minutes, checking the last 5 minutes of data. I mapped the `Account` field to Sentinel's "Account" entity type, so Sentinel can automatically link this alert to other alerts involving the same account later — this is standard practice in real SOC tooling, not just a nice-to-have. I also tagged the rule with **MITRE ATT&CK technique T1110 (Brute Force)**, which is the industry-standard way of classifying attack behavior.
 
 **[Rule configuration with entity mapping]**
-![alt text](s9-1.png)
+![alt text](s9.png)
 
 ### Proof it works
 
 I generated real test data by repeatedly logging in with the wrong password and then the right one, and the rule fired a real incident.
 
 **[Triggered incident, entity graph showing the account]**
-![alt text](s10-1.png)
+![alt text](s10.png)
 
 ## Detection 2: Encoded PowerShell (built and tested locally, not yet confirmed in the cloud)
 
@@ -101,7 +101,7 @@ Event
 **What actually happened when I tested this:** I ran a test encoded PowerShell command on the VM, and confirmed with Windows Event Viewer that Sysmon logged it correctly on the machine itself, with the full command line visible.
 
 **[Local Sysmon event showing the encoded command, from Event Viewer]**
-![alt text](s8-1.png)
+![alt text](s8.png)
 
 However, this specific event did not show up in Sentinel's Log Analytics workspace within the time I had to test it — even though other Sysmon events (process creation, DNS lookups, network connections) from the same machine were flowing in normally, and the data collection rule had no filters that should have blocked it. I spent time troubleshooting this (see below) but ran out of time to fully resolve it.
 
