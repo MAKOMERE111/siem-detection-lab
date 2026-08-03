@@ -1,4 +1,4 @@
-# Mini SIEM Detection Lab — Azure Sentinel
+# Mini SIEM Detection Lab - Azure Sentinel
 
 I built a small SOC lab in Azure Sentinel to practice the kind of work a Security Operations Center analyst does day to day: collecting logs, writing detection rules, testing them against real activity and tuning them so they don't create false alarms.
 
@@ -26,13 +26,16 @@ Windows VM (vm-soc-target)
                                                                                               Incidents
 ```
 
-**[Sentinel Overview]**
+**Sentinel Overview**
 ![alt text](s1.png)
-**[VM Overview]**
+
+**VM Overview**
 ![alt text](s2.png)
-**[SecurityEvent logs flowing in]**
-![alt text](s3.png)
-**[Sysmon logs flowing in]**
+
+**SecurityEvent logs flowing in**
+!alt text(s3.png)
+
+**Sysmon logs flowing in**
 ![alt text](s5.png)
 
 ## Detection 1: Brute-Force Logon (working end to end)
@@ -62,23 +65,23 @@ SecurityEvent
 - `Account !endswith "$"` filters out computer/service accounts, which fail logins constantly for boring reasons and would otherwise flood the results.
 - The important check is `FirstSuccess > LastFailure`, the success has to come *after* the run of failures. Without this, you could catch someone who failed once, logged in fine, then failed again hours later for an unrelated reason. Requiring the success to come right after the failures is what actually makes this look like a brute-force pattern instead of just "some login activity happened."
 
-**[Raw failed/successful login events]**
+**Raw failed/successful login events**
 ![alt text](s6.png)
-**[The detection query matching real test data]**
+**The detection query matching real test data**
 ![alt text](s7.png)
 
 ### Turning it into a live rule
 
 I turned this query into a Sentinel Analytics Rule that runs automatically every 5 minutes, checking the last 5 minutes of data. I mapped the `Account` field to Sentinel's "Account" entity type, so Sentinel can automatically link this alert to other alerts involving the same account later, this is standard practice in real SOC tooling, not just a nice-to-have. I also tagged the rule with **MITRE ATT&CK technique T1110 (Brute Force)**, which is the industry-standard way of classifying attack behavior.
 
-**[Rule configuration with entity mapping]**
+**Rule configuration with entity mapping**
 ![alt text](s9.png)
 
 ### Proof it works
 
 I generated real test data by repeatedly logging in with the wrong password and then the right one, and the rule fired a real incident.
 
-**[Triggered incident, entity graph showing the account]**
+**Triggered incident, entity graph showing the account**
 ![alt text](s10.png)
 
 ## Detection 2: Encoded PowerShell (built and tested locally, not yet confirmed in the cloud)
@@ -96,14 +99,14 @@ Event
 
 **How it works:** Sysmon Event ID 1 logs every new process that starts, including its full command line. The command line data comes through as raw XML, so I pull out the `CommandLine` field with a bit of pattern matching, then check if it contains any of the common short forms attackers use for the encoded-command flag (`-enc`, `-EncodedCommand`, `-e`).
 
-**Important honesty note:** this alone doesn't prove something bad happened — plenty of legitimate admin scripts use encoded commands too. A real analyst would still need to check what the decoded command actually does, who ran it, and whether that's normal for that machine, rather than treating this as automatic proof of an attack.
+**Important honesty note:** this alone doesn't prove something bad happened, plenty of legitimate admin scripts use encoded commands too. A real analyst would still need to check what the decoded command actually does, who ran it, and whether that's normal for that machine, rather than treating this as automatic proof of an attack.
 
 **What actually happened when I tested this:** I ran a test encoded PowerShell command on the VM, and confirmed with Windows Event Viewer that Sysmon logged it correctly on the machine itself, with the full command line visible.
 
 **[Local Sysmon event showing the encoded command, from Event Viewer]**
 ![alt text](s8.png)
 
-However, this specific event did not show up in Sentinel's Log Analytics workspace within the time I had to test it — even though other Sysmon events (process creation, DNS lookups, network connections) from the same machine were flowing in normally, and the data collection rule had no filters that should have blocked it. I spent time troubleshooting this (see below) but ran out of time to fully resolve it.
+However, this specific event did not show up in Sentinel's Log Analytics workspace within the time I had to test it, even though other Sysmon events (process creation, DNS lookups, network connections) from the same machine were flowing in normally, and the data collection rule had no filters that should have blocked it. I spent time troubleshooting this (see below) but ran out of time to fully resolve it.
 
 **What I'd check next:** whether Azure Monitor Agent has some kind of buffering or deduplication behavior that delayed or dropped this specific event, and I'd enable AMA's own diagnostic logging to trace the event through the pipeline step by step.
 
@@ -123,7 +126,7 @@ None of this was a clean, first-try build, but figuring out *why* data wasn't fl
 
 | Detection | Technique |
 |---|---|
-| Brute-Force Logon | T1110 — Brute Force |
+| Brute-Force Logon | T1110 - Brute Force |
 | Encoded PowerShell | T1059.001 - PowerShell |
 
 ## Tuning - why the threshold is 4
