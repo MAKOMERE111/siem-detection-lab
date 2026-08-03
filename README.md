@@ -128,9 +128,9 @@ None of this was a clean, first-try build, but figuring out *why* data wasn't fl
 
 ## Tuning - why the threshold is 4
 
-I set the brute-force rule to trigger at 4 or more failures, not 1. A threshold of 1 would flag every normal password typo, something that happens to real users constantly, especially right after a password reset. That kind of over-sensitive rule would bury analysts in false alarms and eventually get ignored altogether, which defeats the purpose of having it. A threshold of 4 filters out everyday typos while still catching the fast, repeated pattern that a real brute-force attempt produces — which matched exactly what my own test data showed (my test runs produced 4, 10, 10, and 14 failures per window, all correctly flagged).
+I set the brute-force rule to trigger at 4 or more failures, not 1. A threshold of 1 would flag every normal password typo, something that happens to real users constantly, especially right after a password reset. That kind of over-sensitive rule would bury analysts in false alarms and eventually get ignored altogether, which defeats the purpose of having it. A threshold of 4 filters out everyday typos while still catching the fast, repeated pattern that a real brute-force attempt produces, which matched exactly what my own test data showed (my test runs produced 4, 10, 10, and 14 failures per window, all correctly flagged).
 
-This is still a fairly simple, fixed threshold. A more advanced version of this detection would build a baseline of what's "normal" for each account and flag unusual spikes above that baseline, rather than using one fixed number for everyone. A fixed threshold is a reasonable starting point though — it's simple, predictable, and easy for another analyst to review and adjust later.
+This is still a fairly simple, fixed threshold. A more advanced version of this detection would build a baseline of what's "normal" for each account and flag unusual spikes above that baseline, rather than using one fixed number for everyone. A fixed threshold is a reasonable starting point though, it's simple, predictable, and easy for another analyst to review and adjust later.
 
 ## What I would do next
 
