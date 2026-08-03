@@ -4,7 +4,7 @@ I built a small SOC lab in Azure Sentinel to practice the kind of work a Securit
 
 The lab has two parts:
 1. A working detection for **brute-force logon attempts** (repeated failed logins followed by a success)
-2. A detection for **encoded PowerShell commands** — a common way malware hides what it's actually doing
+2. A detection for **encoded PowerShell commands**, a common way malware hides what it's actually doing
 
 ## What I built
 
@@ -37,7 +37,7 @@ Windows VM (vm-soc-target)
 
 ## Detection 1: Brute-Force Logon (working end to end)
 
-**What it looks for:** an account that fails to log in 4 or more times, followed by a successful login, all within a 10-minute window. This is the classic shape of a brute-force attack — someone (or something automated) guessing passwords until one works.
+**What it looks for:** an account that fails to log in 4 or more times, followed by a successful login, all within a 10-minute window. This is the classic shape of a brute-force attack, someone (or something automated) guessing passwords until one works.
 
 ```kql
 let threshold = 4;
@@ -60,7 +60,7 @@ SecurityEvent
 - `4625` is Windows' event ID for a failed login, `4624` is a successful one.
 - I group events into 10-minute buckets per account, and count failures and successes in each bucket.
 - `Account !endswith "$"` filters out computer/service accounts, which fail logins constantly for boring reasons and would otherwise flood the results.
-- The important check is `FirstSuccess > LastFailure` — the success has to come *after* the run of failures. Without this, you could catch someone who failed once, logged in fine, then failed again hours later for an unrelated reason. Requiring the success to come right after the failures is what actually makes this look like a brute-force pattern instead of just "some login activity happened."
+- The important check is `FirstSuccess > LastFailure`, the success has to come *after* the run of failures. Without this, you could catch someone who failed once, logged in fine, then failed again hours later for an unrelated reason. Requiring the success to come right after the failures is what actually makes this look like a brute-force pattern instead of just "some login activity happened."
 
 **[Raw failed/successful login events]**
 ![alt text](s6.png)
@@ -69,7 +69,7 @@ SecurityEvent
 
 ### Turning it into a live rule
 
-I turned this query into a Sentinel Analytics Rule that runs automatically every 5 minutes, checking the last 5 minutes of data. I mapped the `Account` field to Sentinel's "Account" entity type, so Sentinel can automatically link this alert to other alerts involving the same account later — this is standard practice in real SOC tooling, not just a nice-to-have. I also tagged the rule with **MITRE ATT&CK technique T1110 (Brute Force)**, which is the industry-standard way of classifying attack behavior.
+I turned this query into a Sentinel Analytics Rule that runs automatically every 5 minutes, checking the last 5 minutes of data. I mapped the `Account` field to Sentinel's "Account" entity type, so Sentinel can automatically link this alert to other alerts involving the same account later, this is standard practice in real SOC tooling, not just a nice-to-have. I also tagged the rule with **MITRE ATT&CK technique T1110 (Brute Force)**, which is the industry-standard way of classifying attack behavior.
 
 **[Rule configuration with entity mapping]**
 ![alt text](s9.png)
@@ -113,26 +113,26 @@ A lot of this project ended up being less "write a query" and more "figure out w
 
 1. **RDP failed logins weren't generating the `4625` event I expected.** Azure's RDP connections use something called Network Level Authentication, which checks your password before Windows' normal login process even starts — so a wrong password over RDP doesn't always create a standard failed-logon event the way I assumed it would. I switched to testing locally on the VM instead, using the `runas` command with a deliberately wrong password, which produces the same event type in a way I could control directly.
 
-2. **Even after generating the right events, they weren't reaching Sentinel.** I eventually traced this to how the Data Collection Rule was set up — a manually built rule using the generic "Windows Event Logs" source type wasn't reliably populating the properly-structured `SecurityEvent` table the way Sentinel's own built-in connector wizard does. Recreating the collection rule through Sentinel's actual connector setup fixed it.
+2. **Even after generating the right events, they weren't reaching Sentinel.** I eventually traced this to how the Data Collection Rule was set up, a manually built rule using the generic "Windows Event Logs" source type wasn't reliably populating the properly-structured `SecurityEvent` table the way Sentinel's own built-in connector wizard does. Recreating the collection rule through Sentinel's actual connector setup fixed it.
 
 3. **The Sysmon command-line field wasn't where I expected in the XML.** My first attempt tried to grab the field by its position in the data (like "the 10th item"), but Sysmon's format uses named fields instead, so I switched to matching by name directly, which is both more reliable and clearer to read.
 
-None of this was a clean, first-try build — but figuring out *why* data wasn't flowing, and narrowing down whether the problem was on the machine or in the cloud pipeline, is a real part of the job, and I think that process is worth as much as the final working query.
+None of this was a clean, first-try build, but figuring out *why* data wasn't flowing, and narrowing down whether the problem was on the machine or in the cloud pipeline, is a real part of the job, and I think that process is worth as much as the final working query.
 
 ## MITRE ATT&CK Mapping
 
 | Detection | Technique |
 |---|---|
 | Brute-Force Logon | T1110 — Brute Force |
-| Encoded PowerShell | T1059.001 — PowerShell |
+| Encoded PowerShell | T1059.001 - PowerShell |
 
-## Tuning — why the threshold is 4
+## Tuning - why the threshold is 4
 
-I set the brute-force rule to trigger at 4 or more failures, not 1. A threshold of 1 would flag every normal password typo — something that happens to real users constantly, especially right after a password reset. That kind of over-sensitive rule would bury analysts in false alarms and eventually get ignored altogether, which defeats the purpose of having it. A threshold of 4 filters out everyday typos while still catching the fast, repeated pattern that a real brute-force attempt produces — which matched exactly what my own test data showed (my test runs produced 4, 10, 10, and 14 failures per window, all correctly flagged).
+I set the brute-force rule to trigger at 4 or more failures, not 1. A threshold of 1 would flag every normal password typo, something that happens to real users constantly, especially right after a password reset. That kind of over-sensitive rule would bury analysts in false alarms and eventually get ignored altogether, which defeats the purpose of having it. A threshold of 4 filters out everyday typos while still catching the fast, repeated pattern that a real brute-force attempt produces — which matched exactly what my own test data showed (my test runs produced 4, 10, 10, and 14 failures per window, all correctly flagged).
 
 This is still a fairly simple, fixed threshold. A more advanced version of this detection would build a baseline of what's "normal" for each account and flag unusual spikes above that baseline, rather than using one fixed number for everyone. A fixed threshold is a reasonable starting point though — it's simple, predictable, and easy for another analyst to review and adjust later.
 
-## What I'd do next
+## What I would do next
 
 - Fix the Sysmon-to-Sentinel ingestion gap for Detection 2 and confirm it fires a live incident the same way Detection 1 does
 - Add an allow-list for known, legitimate uses of encoded PowerShell (e.g. specific admin scripts or config management tools) to cut down false positives
